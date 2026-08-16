@@ -1,26 +1,52 @@
-terraform {
-  required_version = ">= 1.6.0"
+# ---------------------------------------------------------
+# Terraform Configuration
+# ---------------------------------------------------------
 
+terraform {
   required_providers {
     aws = {
-      source  = "hashicorp/aws"
-      version = "~> 5.0"
+      source = "hashicorp/aws"
     }
   }
 }
 
+
+# ---------------------------------------------------------
+# AWS Provider
+# ---------------------------------------------------------
+
 provider "aws" {
-  region = var.region
+  region = var.aws_region
 }
 
-resource "aws_instance" "lab_vm" {
-  ami           = var.ami_id
-  instance_type = var.instance_type
 
-  tags = {
-    Name       = var.vm_name
-    Owner      = "SPM-Lab"
-    Experiment = "01"
-    ManagedBy  = "Terraform"
-  }
+# ---------------------------------------------------------
+# Network Module
+# ---------------------------------------------------------
+
+module "network" {
+  source = "./modules/network"
+
+  vpc_cidr            = var.vpc_cidr
+  public_subnet_cidr  = var.public_subnet_cidr
+  private_subnet_cidr = var.private_subnet_cidr
+  admin_cidr          = var.admin_cidr
+}
+
+
+# ---------------------------------------------------------
+# Compute Module
+# ---------------------------------------------------------
+
+module "compute" {
+  source = "./modules/compute"
+
+  vpc_id                = module.network.vpc_id
+  public_subnet_id      = module.network.public_subnet_id
+  private_subnet_id     = module.network.private_subnet_id
+  web_security_group_id = module.network.web_security_group_id
+  db_security_group_id  = module.network.db_security_group_id
+
+  web_count = var.web_count
+  key_name  = var.key_name
 }
